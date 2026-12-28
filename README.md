@@ -12,51 +12,30 @@ This module owns audio backend targets independently from graphics backends:
 workspace root. `XAUDIO2` remains a compile-definition scaffold until a concrete
 Windows implementation exists.
 
-## Current Implementation Locations
+## Dependencies
 
-Concrete source files still physically live in the graphics backend submodules,
-but are no longer linked by the graphics aggregate targets:
+Players and asset implementations live in `src/audio/` and `src/asset/`.
+The public headers retain their paths under `retronomicon/audio/` and
+`retronomicon/asset/`. Link the selected audio target to inherit its includes.
 
-- SDL_mixer player: `drivers/graphics/sdl/include/retronomicon/audio/sdl_audio_player.h`
-  and `drivers/graphics/sdl/src/audio/sdl_audio_player.cpp`.
-- OpenAL player: `drivers/graphics/opengl/include/retronomicon/audio/openal_audio_player.h`
-  and `drivers/graphics/opengl/src/audio/openal_audio_player.cpp`.
-- SDL_mixer target: `retronomicon-audio-sdl-mixer`.
-- OpenAL target: `retronomicon-audio-openal`.
-- XAudio2: `retronomicon-audio-xaudio2` target scaffold only; no implementation yet.
-
-Because third-party dependencies are still vendored by graphics submodules:
-
-- `RETRONOMICON_AUDIO_BACKEND=SDL_MIXER` requires
-  `RETRONOMICON_GRAPHICS_BACKEND=SDL`.
-- `RETRONOMICON_AUDIO_BACKEND=OPENAL` requires
-  `RETRONOMICON_GRAPHICS_BACKEND=OPENGL`.
+Initialize the workspace with `git submodule update --init --recursive`.
+The audio module pins SDL2, SDL2_mixer and OpenAL Soft under `external/`.
+SDL_mixer uses the existing SDL2 target for SDL or Vulkan graphics and
+builds the local copy otherwise. OpenAL Soft requires a C++20 compiler.
+The engine and audio players use C++17.
 
 ## Build Examples
 
-```sh
-cmake -S . -B build-sdl-audio \
-  -DRETRONOMICON_GRAPHICS_BACKEND=SDL \
-  -DRETRONOMICON_AUDIO_BACKEND=SDL_MIXER
-cmake --build build-sdl-audio --target retronomicon-audio-sdl-mixer
+Run from the workspace root. These configurations use no graphics driver.
+Add `-DRETRONOMICON_GRAPHICS_BACKEND=SDL` or `OPENGL` to include one.
 
-cmake -S . -B build-openal \
-  -DRETRONOMICON_GRAPHICS_BACKEND=OPENGL \
-  -DRETRONOMICON_AUDIO_BACKEND=OPENAL
+```sh
+cmake -S . -B build-mixer -DRETRONOMICON_AUDIO_BACKEND=SDL_MIXER
+cmake --build build-mixer --target retronomicon-audio-sdl-mixer
+
+cmake -S . -B build-openal -DRETRONOMICON_AUDIO_BACKEND=OPENAL
 cmake --build build-openal --target retronomicon-audio-openal
 ```
-
-## Migration Checklist
-
-1. Move each concrete `IAudioPlayer` implementation physically into this repository under
-   backend-specific folders, for example `src/sdl_mixer/` and `src/openal/`.
-2. Vendor or discover SDL2_mixer/OpenAL from this module so audio can be paired
-   with any graphics backend.
-3. Keep public includes under `include/retronomicon/audio/...`.
-4. Leave graphics backends responsible only for windows, rendering, textures,
-   and raw input.
-5. Add a fake audio player test in `retronomicon` core before changing the
-   `IAudioPlayer` contract.
 
 ## New Backend Rule
 

@@ -4,15 +4,11 @@
 
 `retronomicon-audio` defines the RetroNomicon audio backend targets, independent of the graphics backends. See [README.md](README.md) for the targets, where their sources currently live and the migration checklist.
 
-- `retronomicon-audio-sdl-mixer` compiles the SDL_mixer player from the SDL graphics backend.
-- `retronomicon-audio-openal` compiles the OpenAL player from the OpenGL graphics backend.
-- `retronomicon-audio-xaudio2` is a compile-definition scaffold with no implementation.
-
-Each target falls back to an interface target that carries only its `RETRONOMICON_AUDIO_BACKEND_<NAME>` definition when its dependencies are missing.
+Players live in `src/audio/`, assets in `src/asset/` and public headers in `include/retronomicon/`. Keep the existing SDL and OpenGL namespaces for callers. Treat `external/` as pinned dependencies.
 
 ## Build
 
-`CMakeLists.txt` must be added from a workspace after the `retronomicon` target exists. It resolves sources from `RETRONOMICON_WORKSPACE_DIR` as `retronomicon/`, `retronomicon-sdl/` and `retronomicon-opengl/`. The SDL_mixer backend requires `RETRONOMICON_GRAPHICS_BACKEND=SDL` and the OpenAL backend requires `RETRONOMICON_GRAPHICS_BACKEND=OPENGL` until this repository vendors its own dependencies. Build the affected target with the README examples.
+Build from the workspace after the `retronomicon` target exists. Select `SDL_MIXER` or `OPENAL` independently of graphics. Reuse an existing `SDL2::SDL2` target. The audio module supplies its own SDL2 checkout when necessary. See the README for verification commands.
 
 ## Adding Backends
 
