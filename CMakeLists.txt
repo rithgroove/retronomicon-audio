@@ -8,25 +8,23 @@ if(NOT TARGET retronomicon)
     message(FATAL_ERROR "retronomicon-audio must be built from the workspace after retronomicon")
 endif()
 
-set(RETRONOMICON_WORKSPACE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
-
 if(RETRONOMICON_AUDIO_BACKEND STREQUAL "SDL_MIXER" AND NOT (TARGET SDL2 AND TARGET SDL2_mixer))
     message(FATAL_ERROR "RETRONOMICON_AUDIO_BACKEND=SDL_MIXER requires RETRONOMICON_GRAPHICS_BACKEND=SDL until SDL_mixer is vendored directly in retronomicon-audio")
 endif()
 
 if(TARGET SDL2 AND TARGET SDL2_mixer)
     add_library(retronomicon-audio-sdl-mixer
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/src/audio/sdl_audio_player.cpp
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/src/asset/sdl_music_asset.cpp
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/src/asset/sdl_sound_effect_asset.cpp
+        ${RETRO_SDL_DIR}/src/audio/sdl_audio_player.cpp
+        ${RETRO_SDL_DIR}/src/asset/sdl_music_asset.cpp
+        ${RETRO_SDL_DIR}/src/asset/sdl_sound_effect_asset.cpp
     )
 
     target_include_directories(retronomicon-audio-sdl-mixer
         PUBLIC
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon/include
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/include
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/external/SDL2/include
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-sdl/external/SDL2_mixer/include
+            ${RETRO_DIR}/include
+            ${RETRO_SDL_DIR}/include
+            ${RETRO_SDL_DIR}/external/SDL2/include
+            ${RETRO_SDL_DIR}/external/SDL2_mixer/include
     )
 
     target_link_libraries(retronomicon-audio-sdl-mixer
@@ -51,17 +49,17 @@ endif()
 
 if(TARGET OpenAL)
     add_library(retronomicon-audio-openal
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-opengl/src/audio/openal_audio_player.cpp
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-opengl/src/asset/openal_music_asset.cpp
-        ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-opengl/src/asset/openal_sound_effect_asset.cpp
+        ${RETRO_OPENGL_DIR}/src/audio/openal_audio_player.cpp
+        ${RETRO_OPENGL_DIR}/src/asset/openal_music_asset.cpp
+        ${RETRO_OPENGL_DIR}/src/asset/openal_sound_effect_asset.cpp
     )
 
     target_include_directories(retronomicon-audio-openal
         PUBLIC
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon/include
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon/external/stb
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-opengl/include
-            ${RETRONOMICON_WORKSPACE_DIR}/retronomicon-opengl/external/openal/include
+            ${RETRO_DIR}/include
+            ${RETRO_DIR}/external/stb
+            ${RETRO_OPENGL_DIR}/include
+            ${RETRO_OPENGL_DIR}/external/openal/include
     )
 
     target_link_libraries(retronomicon-audio-openal

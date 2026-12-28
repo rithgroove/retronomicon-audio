@@ -17,10 +17,10 @@ Windows implementation exists.
 Concrete source files still physically live in the graphics backend submodules,
 but are no longer linked by the graphics aggregate targets:
 
-- SDL_mixer player: `retronomicon-sdl/include/retronomicon/audio/sdl_audio_player.h`
-  and `retronomicon-sdl/src/audio/sdl_audio_player.cpp`.
-- OpenAL player: `retronomicon-opengl/include/retronomicon/audio/openal_audio_player.h`
-  and `retronomicon-opengl/src/audio/openal_audio_player.cpp`.
+- SDL_mixer player: `drivers/graphics/sdl/include/retronomicon/audio/sdl_audio_player.h`
+  and `drivers/graphics/sdl/src/audio/sdl_audio_player.cpp`.
+- OpenAL player: `drivers/graphics/opengl/include/retronomicon/audio/openal_audio_player.h`
+  and `drivers/graphics/opengl/src/audio/openal_audio_player.cpp`.
 - SDL_mixer target: `retronomicon-audio-sdl-mixer`.
 - OpenAL target: `retronomicon-audio-openal`.
 - XAudio2: `retronomicon-audio-xaudio2` target scaffold only; no implementation yet.
