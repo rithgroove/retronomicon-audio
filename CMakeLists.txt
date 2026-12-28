@@ -81,4 +81,8 @@ add_library(retronomicon-audio-xaudio2 INTERFACE)
 target_link_libraries(retronomicon-audio-xaudio2 INTERFACE retronomicon)
 target_compile_definitions(retronomicon-audio-xaudio2 INTERFACE RETRONOMICON_AUDIO_BACKEND_XAUDIO2=1)
 
+if(RETRONOMICON_AUDIO_BACKEND STREQUAL "SDL_MIXER")
+    add_subdirectory(tests)
+endif()
+
 message(STATUS "Building retronomicon-audio backend targets")
