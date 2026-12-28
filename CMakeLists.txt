@@ -35,11 +35,13 @@ elseif(RETRONOMICON_AUDIO_BACKEND STREQUAL "OPENAL")
     add_library(retronomicon-audio-openal
         src/audio/openal_audio_player.cpp
         src/asset/openal_music_asset.cpp
+        src/asset/vorbis_decoder.cpp
         src/asset/openal_sound_effect_asset.cpp
     )
     target_include_directories(retronomicon-audio-openal PUBLIC include PRIVATE ${RETRO_DIR}/external/stb)
     target_link_libraries(retronomicon-audio-openal PUBLIC retronomicon OpenAL)
     target_compile_definitions(retronomicon-audio-openal PUBLIC RETRONOMICON_AUDIO_BACKEND_OPENAL=1)
+    add_subdirectory(tests)
 elseif(RETRONOMICON_AUDIO_BACKEND STREQUAL "XAUDIO2")
     add_library(retronomicon-audio-xaudio2 INTERFACE)
     target_link_libraries(retronomicon-audio-xaudio2 INTERFACE retronomicon)

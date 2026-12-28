@@ -97,19 +97,6 @@ namespace retronomicon::opengl::asset {
                          std::vector<char>& data,
                          ALenum& format,
                          ALsizei& freq);
-
-        /**
-         * @brief Decode an OGG/Vorbis audio file.
-         *
-         * @param path   Path to OGG file.
-         * @param data   Output PCM buffer.
-         * @param format OpenAL format.
-         * @param freq   Sample rate.
-         */
-        bool loadOggFile(const std::string& path,
-                         std::vector<char>& data,
-                         ALenum& format,
-                         ALsizei& freq);
     };
 
 } // namespace retronomicon::opengl::asset

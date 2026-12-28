@@ -247,9 +247,6 @@ namespace retronomicon::opengl::audio {
         /** Currently loaded music asset */
         std::unique_ptr<OpenALMusicAsset> m_currentMusic;
 
-        /** OpenAL source used for music playback */
-        ALuint m_musicSource = 0;
-
         /***************************** Volume *****************************/
 
         /** Master volume multiplier */

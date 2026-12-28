@@ -2,9 +2,7 @@
 
 #include "retronomicon/asset/music_asset.h"
 #include <AL/al.h>
-#include <AL/alc.h>
 #include <string>
-#include <vector>
 
 namespace retronomicon::opengl::asset {
     using namespace retronomicon::asset;
@@ -22,15 +20,6 @@ namespace retronomicon::opengl::asset {
 
         /** @brief OpenAL source ID. */
         ALuint m_source{0};
-
-        /** @brief Whether the music is currently playing. */
-        bool m_playing{false};
-
-        /** @brief Whether the music should loop when played. */
-        bool m_loop{false};
-
-        /** @brief Raw audio data loaded into memory. */
-        std::vector<char> m_data;
 
     public:
 
@@ -51,6 +40,9 @@ namespace retronomicon::opengl::asset {
         /** @brief Destructor — cleans up OpenAL buffers and sources. */
         ~OpenALMusicAsset() override;
 
+        OpenALMusicAsset(const OpenALMusicAsset&) = delete;
+        OpenALMusicAsset& operator=(const OpenALMusicAsset&) = delete;
+
         /** @copydoc MusicAsset::load() */
         bool load() override;
 
@@ -69,13 +61,13 @@ namespace retronomicon::opengl::asset {
         /***************************** Inline Setters & Getters *****************************/
 
         /** @brief Returns whether the music is currently playing. */
-        inline bool is_playing() const noexcept { return m_playing; }
+        bool is_playing() const noexcept;
 
         /** @brief Returns whether the music is set to loop. */
         inline bool is_looping() const noexcept { return m_loop; }
 
         /** @brief Sets looping mode. */
-        inline void set_loop(bool loop) noexcept { m_loop = loop; }
+        void set_loop(bool loop) noexcept;
 
         /** @brief Returns the OpenAL source ID. */
         inline ALuint getSource() const noexcept { return m_source; }
@@ -84,4 +76,4 @@ namespace retronomicon::opengl::asset {
         inline ALuint getBuffer() const noexcept { return m_buffer; }
     };
 
-} // namespace retronomicon::asset
+} // namespace retronomicon::opengl::asset

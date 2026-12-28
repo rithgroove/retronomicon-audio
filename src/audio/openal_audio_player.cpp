@@ -3,7 +3,7 @@
 #include "retronomicon/math/math_utils.h"
 
 #include <iostream>
-#include <fstream>
+#include <utility>
 
 namespace retronomicon::opengl::audio {
 
@@ -25,6 +25,7 @@ namespace retronomicon::opengl::audio {
      **************************************************************************/
 
     bool OpenALAudioPlayer::init() {
+        if (m_context) return true;
         m_device = alcOpenDevice(nullptr);
         if (!m_device) {
             std::cerr << "[OpenAL] Failed to open audio device\n";
@@ -35,14 +36,11 @@ namespace retronomicon::opengl::audio {
         if (!m_context || !alcMakeContextCurrent(m_context)) {
             std::cerr << "[OpenAL] Failed to create or activate audio context\n";
             if (m_context) alcDestroyContext(m_context);
+            m_context = nullptr;
             alcCloseDevice(m_device);
             m_device = nullptr;
             return false;
         }
-
-        alGenSources(1, &m_musicSource);
-        if (checkALError("Generate music source"))
-            return false;
 
         std::cout << "[OpenAL] Audio initialized\n";
         return true;
@@ -53,26 +51,17 @@ namespace retronomicon::opengl::audio {
      **************************************************************************/
 
     void OpenALAudioPlayer::shutdown() {
-        // Clear SFX
+        if (!m_context) return;
+
+        // Assets must release their sources and buffers while the context is live.
+        m_currentMusic.reset();
         clearSoundCache();
 
-        // Delete music source
-        if (m_musicSource) {
-            alDeleteSources(1, &m_musicSource);
-            m_musicSource = 0;
-        }
-
-        // Destroy context/device
-        if (m_context) {
-            alcMakeContextCurrent(nullptr);
-            alcDestroyContext(m_context);
-            m_context = nullptr;
-        }
-
-        if (m_device) {
-            alcCloseDevice(m_device);
-            m_device = nullptr;
-        }
+        alcMakeContextCurrent(nullptr);
+        alcDestroyContext(m_context);
+        m_context = nullptr;
+        alcCloseDevice(m_device);
+        m_device = nullptr;
 
         std::cout << "[OpenAL] Shutdown complete\n";
     }
@@ -102,7 +91,8 @@ namespace retronomicon::opengl::audio {
 
     void OpenALAudioPlayer::applyGlobalVolume() {
         // Apply to music
-        alSourcef(m_musicSource, AL_GAIN, m_masterVolume * m_musicVolume);
+        if (m_currentMusic)
+            alSourcef(m_currentMusic->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
 
         // Apply to SFX
         for (auto& [_, inst] : m_sfxCache) {
@@ -115,41 +105,44 @@ namespace retronomicon::opengl::audio {
      **************************************************************************/
 
     void OpenALAudioPlayer::playMusic(const std::string& path, bool loop, int) {
-        m_currentMusic = std::make_unique<OpenALMusicAsset>(path);
+        if (!m_context) return;
 
-        if (!m_currentMusic->load()) {
+        // Keep the old track alive until its replacement has started successfully.
+        auto next = std::make_unique<OpenALMusicAsset>(path);
+        if (!next->load()) {
             std::cerr << "[OpenAL] Failed to load music: " << path << "\n";
             return;
         }
 
-        ALuint buffer = m_currentMusic->getBuffer();
-
-        alSourcei(m_musicSource, AL_BUFFER, buffer);
-        alSourcei(m_musicSource, AL_LOOPING, loop ? AL_TRUE : AL_FALSE);
-        alSourcef(m_musicSource, AL_GAIN, m_masterVolume * m_musicVolume);
-        alSourcePlay(m_musicSource);
+        alSourcef(next->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
+        next->play(loop);
+        if (!checkALError("Play music"))
+            m_currentMusic = std::move(next);
     }
 
     void OpenALAudioPlayer::stopMusic(int) {
-        alSourceStop(m_musicSource);
+        if (m_currentMusic) m_currentMusic->stop();
     }
 
     void OpenALAudioPlayer::setMusicPaused(bool paused) {
-        if (paused)
-            alSourcePause(m_musicSource);
-        else
-            alSourcePlay(m_musicSource);
+        if (!m_currentMusic) return;
+        const auto source = m_currentMusic->getSource();
+        ALint state = AL_STOPPED;
+        alGetSourcei(source, AL_SOURCE_STATE, &state);
+        if (paused && state == AL_PLAYING)
+            alSourcePause(source);
+        else if (!paused && state == AL_PAUSED)
+            alSourcePlay(source);
     }
 
     bool OpenALAudioPlayer::isMusicPlaying() const {
-        ALint state;
-        alGetSourcei(m_musicSource, AL_SOURCE_STATE, &state);
-        return (state == AL_PLAYING);
+        return m_currentMusic && m_currentMusic->is_playing();
     }
 
     void OpenALAudioPlayer::setMusicVolume(float volume) {
         m_musicVolume = clamp(volume, 0.0f, 1.0f);
-        alSourcef(m_musicSource, AL_GAIN, m_masterVolume * m_musicVolume);
+        if (m_currentMusic)
+            alSourcef(m_currentMusic->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
     }
 
     float OpenALAudioPlayer::getMusicVolume() const {

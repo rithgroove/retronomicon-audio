@@ -1,13 +1,11 @@
 #include "retronomicon/asset/openal_sound_effect_asset.h"
+#include "vorbis_decoder.h"
+
 #include <fstream>
 #include <stdexcept>
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
-
-// Enable stb_vorbis implementation (only in ONE .cpp file)
-#define STB_VORBIS_IMPLEMENTATION
-#include "stb_vorbis.c"
 
 namespace retronomicon::opengl::asset {
 
@@ -40,7 +38,7 @@ namespace retronomicon::opengl::asset {
             ok = loadWavFile(m_path, outData, outFmt, outFreq);
         }
         else if (ext == ".ogg") {
-            ok = loadOggFile(m_path, outData, outFmt, outFreq);
+            ok = decodeVorbis(m_path, outData, outFmt, outFreq);
         }
         else {
             std::cerr << "[OpenALSoundEffectAsset] Unsupported format: " << ext << "\n";
@@ -103,44 +101,6 @@ namespace retronomicon::opengl::asset {
         else
             format = (bitsPerSample == 8) ? AL_FORMAT_STEREO8 : AL_FORMAT_STEREO16;
 
-        return true;
-    }
-
-
-    /**************************************************************************
-     * OGG Loader (using stb_vorbis)
-     **************************************************************************/
-
-    bool OpenALSoundEffectAsset::loadOggFile(
-        const std::string& path,
-        std::vector<char>& data,
-        ALenum& format,
-        ALsizei& freq)
-    {
-        int channels = 0;
-        int sampleRate = 0;
-        short* output = nullptr;
-
-        int samples = stb_vorbis_decode_filename(path.c_str(), &channels, &sampleRate, &output);
-        if (samples < 0)
-            return false;
-
-        freq = static_cast<ALsizei>(sampleRate);
-
-        if (channels == 1)
-            format = AL_FORMAT_MONO16;
-        else if (channels == 2)
-            format = AL_FORMAT_STEREO16;
-        else {
-            free(output);
-            return false;
-        }
-
-        size_t dataSize = samples * channels * sizeof(short);
-        data.resize(dataSize);
-        std::memcpy(data.data(), output, dataSize);
-
-        free(output);
         return true;
     }
 

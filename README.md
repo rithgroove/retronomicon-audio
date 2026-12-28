@@ -37,6 +37,17 @@ cmake -S . -B build-openal -DRETRONOMICON_AUDIO_BACKEND=OPENAL
 cmake --build build-openal --target retronomicon-audio-openal
 ```
 
+## Playback tests
+
+Build `retronomicon-audio-tests` for the selected backend. The suite runs
+after linking. SDL uses the dummy driver. OpenAL Soft uses its null driver
+and renders a short clip into memory to verify that repeated loops produce
+non-silent samples. The OpenAL tests use the workspace's `asset/sound/` files.
+
+OpenAL music supports mono and stereo Ogg Vorbis. It decodes the entire
+track into a 16-bit PCM buffer. Budget memory for the current track and
+its replacement during a switch.
+
 ## New Backend Rule
 
 New audio backends should expose one target named
