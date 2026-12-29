@@ -2,6 +2,7 @@
 
 #include "retronomicon/audio/sdl_audio_player.h"
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -77,4 +78,20 @@ TEST_CASE_METHOD(Fixture, "Shutdown frees music once and can be repeated", "[aud
     REQUIRE_FALSE(player.isMusicPlaying());
     player.shutdown();
     // The destructor shuts down again.
+}
+
+TEST_CASE_METHOD(Fixture, "Sound effects start within two frames", "[audio]") {
+    // The mixer prepares one buffer at a time, so a new sound waits for up to a whole one.
+    static std::atomic<int> bufferBytes;
+    bufferBytes = 0;
+    Mix_SetPostMix([](void*, Uint8*, int length) { bufferBytes = length; }, nullptr);
+    for (int i = 0; i < 200 && bufferBytes == 0; ++i) SDL_Delay(5);
+    Mix_SetPostMix(nullptr, nullptr);
+
+    int rate = 0, channels = 0;
+    Uint16 format = 0;
+    REQUIRE(Mix_QuerySpec(&rate, &format, &channels) > 0);
+    const int bytesPerSecond = rate * channels * SDL_AUDIO_BITSIZE(format) / 8;
+    REQUIRE(bufferBytes > 0);
+    REQUIRE(bufferBytes * 1000.0 / bytesPerSecond < 2 * 1000.0 / 60);
 }

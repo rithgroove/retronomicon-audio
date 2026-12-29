@@ -37,7 +37,9 @@ bool SDLAudioPlayer::init() {
         return false;
     }
 
-    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0) {
+    // A sound effect waits for up to one buffer. 1024 samples are 23 ms, or less than two frames.
+    constexpr int bufferSamples = 1024;
+    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, bufferSamples) < 0) {
         std::cerr << "[SDL_mixer] Mix_OpenAudio failed: " << Mix_GetError() << "\n";
         return false;
     }
