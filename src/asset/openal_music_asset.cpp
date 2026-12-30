@@ -1,7 +1,17 @@
 #include "retronomicon/asset/openal_music_asset.h"
-#include "vorbis_decoder.h"
+#define STB_VORBIS_HEADER_ONLY
+#include "stb_vorbis.c"
+#include <limits>
 
 namespace retronomicon::opengl::asset {
+
+    struct OpenALMusicAsset::Stream {
+        std::unique_ptr<stb_vorbis, decltype(&stb_vorbis_close)> decoder{nullptr, stb_vorbis_close};
+        stb_vorbis_info info{};
+        static constexpr int frames = 4096;
+        std::array<short, frames * 2> samples;
+        bool started = false;
+    };
 
     /***************************** Constructor *****************************/
 
@@ -25,22 +35,51 @@ namespace retronomicon::opengl::asset {
 
     bool OpenALMusicAsset::load() {
         unload();
-        std::vector<char> pcm;
-        ALenum format = 0;
-        ALsizei frequency = 0;
-        if (!decodeVorbis(m_path, pcm, format, frequency))
-            return false;
+        auto stream = std::make_unique<Stream>();
+        stream->decoder.reset(stb_vorbis_open_filename(m_path.c_str(), nullptr, nullptr));
+        if (!stream->decoder) return false;
+        stream->info = stb_vorbis_get_info(stream->decoder.get());
+        const auto& info = stream->info;
+        if ((info.channels != 1 && info.channels != 2) || !info.sample_rate ||
+            info.sample_rate > std::numeric_limits<ALsizei>::max()) return false;
 
-        alGenBuffers(1, &m_buffer);
-        alBufferData(m_buffer, format, pcm.data(), static_cast<ALsizei>(pcm.size()), frequency);
+        m_stream = std::move(stream);
+        alGenBuffers(m_buffers.size(), m_buffers.data());
         alGenSources(1, &m_source);
-        alSourcei(m_source, AL_BUFFER, m_buffer);
-        if (alGetError() != AL_NO_ERROR) {
+        // Validate the first chunk before replacing a working track.
+        m_loop = false;
+        if (alGetError() != AL_NO_ERROR || !queueChunk(m_buffers.front())) {
             unload();
             return false;
         }
         m_loaded = true;
         return true;
+    }
+
+    bool OpenALMusicAsset::queueChunk(ALuint buffer) {
+        auto& stream = *m_stream;
+        auto* decoder = stream.decoder.get();
+        const int channels = stream.info.channels;
+        int frames = 0;
+        bool rewound = false;
+        while (frames < Stream::frames) {
+            const int count = stb_vorbis_get_samples_short_interleaved(
+                decoder, channels, stream.samples.data() + frames * channels,
+                (Stream::frames - frames) * channels);
+            if (count > 0) {
+                frames += count;
+                rewound = false;
+            } else {
+                // A second empty read after seeking means there's nothing to loop.
+                if (!m_loop || rewound || !stb_vorbis_seek_start(decoder)) break;
+                rewound = true;
+            }
+        }
+        if (!frames) return false;
+        alBufferData(buffer, channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16,
+                     stream.samples.data(), frames * channels * sizeof(short), stream.info.sample_rate);
+        alSourceQueueBuffers(m_source, 1, &buffer);
+        return alGetError() == AL_NO_ERROR;
     }
 
     /***************************** Unload *****************************/
@@ -50,10 +89,11 @@ namespace retronomicon::opengl::asset {
             alDeleteSources(1, &m_source);
             m_source = 0;
         }
-        if (m_buffer) {
-            alDeleteBuffers(1, &m_buffer);
-            m_buffer = 0;
+        if (m_buffers.front()) {
+            alDeleteBuffers(m_buffers.size(), m_buffers.data());
+            m_buffers.fill(0);
         }
+        m_stream.reset();
         m_loaded = false;
         m_playing = false;
     }
@@ -61,12 +101,40 @@ namespace retronomicon::opengl::asset {
     /***************************** Play *****************************/
 
     void OpenALMusicAsset::play(bool loop) {
-        if (!m_source)
-            return;
-
+        if (!m_loaded) return;
         set_loop(loop);
+        std::size_t first = 1;
+        if (m_stream->started) {
+            stop();
+            alSourcei(m_source, AL_BUFFER, 0);
+            if (!stb_vorbis_seek_start(m_stream->decoder.get())) return;
+            first = 0;
+        }
+        m_stream->started = true;
+        for (auto i = first; i < m_buffers.size(); ++i) {
+            if (!queueChunk(m_buffers[i])) break;
+        }
         alSourcePlay(m_source);
         m_playing = is_playing();
+    }
+
+    void OpenALMusicAsset::update() {
+        if (!m_playing) return;
+        // Snapshot state first. If the device drains during refill, recover on
+        // the next tick after unqueuing all the newly processed buffers.
+        ALint state = 0;
+        alGetSourcei(m_source, AL_SOURCE_STATE, &state);
+        ALint processed = 0;
+        alGetSourcei(m_source, AL_BUFFERS_PROCESSED, &processed);
+        while (processed-- > 0) {
+            ALuint buffer = 0;
+            alSourceUnqueueBuffers(m_source, 1, &buffer);
+            if (buffer) queueChunk(buffer);
+        }
+        ALint queued = 0;
+        alGetSourcei(m_source, AL_BUFFERS_QUEUED, &queued);
+        if (!queued) m_playing = false;
+        else if (state == AL_STOPPED) alSourcePlay(m_source); // Recover from starvation.
     }
 
     bool OpenALMusicAsset::is_playing() const noexcept {
@@ -78,8 +146,6 @@ namespace retronomicon::opengl::asset {
 
     void OpenALMusicAsset::set_loop(bool loop) noexcept {
         m_loop = loop;
-        if (m_source)
-            alSourcei(m_source, AL_LOOPING, loop ? AL_TRUE : AL_FALSE);
     }
 
     /***************************** Stop *****************************/

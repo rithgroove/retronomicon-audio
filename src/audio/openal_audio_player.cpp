@@ -71,9 +71,23 @@ namespace retronomicon::opengl::audio {
      **************************************************************************/
 
     void OpenALAudioPlayer::update() {
-        // Future:
-        // - streaming music
-        // - fade in/out
+        if (!m_currentMusic || m_paused) return;
+        m_currentMusic->update();
+        if (!m_currentMusic->isPlaying()) {
+            m_currentMusic.reset();
+            return;
+        }
+        if (m_fadeMs <= 0) return;
+        const auto now = Clock::now();
+        m_elapsed += now - m_lastUpdate;
+        m_lastUpdate = now;
+        const float progress = clamp(static_cast<float>(m_elapsed.count() / m_fadeMs), 0.0f, 1.0f);
+        m_envelope = m_fadingOut ? m_fadeStart * (1.0f - progress) : progress;
+        applyMusicGain();
+        if (progress >= 1.0f) {
+            m_fadeMs = 0;
+            if (m_fadingOut) m_currentMusic.reset();
+        }
     }
 
     /**************************************************************************
@@ -89,10 +103,14 @@ namespace retronomicon::opengl::audio {
         return m_masterVolume;
     }
 
+    void OpenALAudioPlayer::applyMusicGain() {
+        if (m_currentMusic)
+            alSourcef(m_currentMusic->getSource(), AL_GAIN, m_masterVolume * m_musicVolume * m_envelope);
+    }
+
     void OpenALAudioPlayer::applyGlobalVolume() {
         // Apply to music
-        if (m_currentMusic)
-            alSourcef(m_currentMusic->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
+        applyMusicGain();
 
         // Apply to SFX
         for (auto& [_, inst] : m_sfxCache) {
@@ -104,7 +122,7 @@ namespace retronomicon::opengl::audio {
      * Music Control
      **************************************************************************/
 
-    void OpenALAudioPlayer::playMusic(const std::string& path, bool loop, int) {
+    void OpenALAudioPlayer::playMusic(const std::string& path, bool loop, int fadeInMs) {
         if (!m_context) return;
 
         // Keep the old track alive until its replacement has started successfully.
@@ -114,25 +132,44 @@ namespace retronomicon::opengl::audio {
             return;
         }
 
-        alSourcef(next->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
+        const float initial = fadeInMs > 0 ? 0.0f : 1.0f;
+        alSourcef(next->getSource(), AL_GAIN, m_masterVolume * m_musicVolume * initial);
         next->play(loop);
-        if (!checkALError("Play music"))
-            m_currentMusic = std::move(next);
+        if (checkALError("Play music") || !next->is_playing()) return;
+        m_currentMusic = std::move(next);
+        m_paused = false;
+        m_fadingOut = false;
+        m_fadeMs = fadeInMs;
+        m_envelope = initial;
+        m_elapsed = {};
+        m_lastUpdate = Clock::now();
     }
 
-    void OpenALAudioPlayer::stopMusic(int) {
-        if (m_currentMusic) m_currentMusic->stop();
+    void OpenALAudioPlayer::stopMusic(int fadeOutMs) {
+        if (!m_currentMusic) return;
+        if (fadeOutMs <= 0 || m_paused || m_envelope == 0.0f) {
+            m_currentMusic.reset();
+            return;
+        }
+        if (m_fadingOut) return;
+        m_fadingOut = true;
+        m_fadeStart = m_envelope;
+        m_fadeMs = fadeOutMs;
+        m_elapsed = {};
+        m_lastUpdate = Clock::now();
     }
 
     void OpenALAudioPlayer::setMusicPaused(bool paused) {
-        if (!m_currentMusic) return;
-        const auto source = m_currentMusic->getSource();
-        ALint state = AL_STOPPED;
-        alGetSourcei(source, AL_SOURCE_STATE, &state);
-        if (paused && state == AL_PLAYING)
-            alSourcePause(source);
-        else if (!paused && state == AL_PAUSED)
-            alSourcePlay(source);
+        if (!m_currentMusic || paused == m_paused) return;
+        if (paused) {
+            update();
+            if (!m_currentMusic) return;
+            alSourcePause(m_currentMusic->getSource());
+        } else {
+            m_lastUpdate = Clock::now();
+            alSourcePlay(m_currentMusic->getSource());
+        }
+        m_paused = paused;
     }
 
     bool OpenALAudioPlayer::isMusicPlaying() const {
@@ -141,8 +178,13 @@ namespace retronomicon::opengl::audio {
 
     void OpenALAudioPlayer::setMusicVolume(float volume) {
         m_musicVolume = clamp(volume, 0.0f, 1.0f);
-        if (m_currentMusic)
-            alSourcef(m_currentMusic->getSource(), AL_GAIN, m_masterVolume * m_musicVolume);
+        applyMusicGain();
+    }
+
+    float OpenALAudioPlayer::getMusicGain() const {
+        ALfloat gain = 0.0f;
+        if (m_currentMusic) alGetSourcef(m_currentMusic->getSource(), AL_GAIN, &gain);
+        return gain;
     }
 
     float OpenALAudioPlayer::getMusicVolume() const {

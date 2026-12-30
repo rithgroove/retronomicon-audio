@@ -44,9 +44,32 @@ after linking. SDL uses the dummy driver. OpenAL Soft uses its null driver
 and renders a short clip into memory to verify that repeated loops produce
 non-silent samples. The OpenAL tests use the workspace's `asset/sound/` files.
 
-OpenAL music supports mono and stereo Ogg Vorbis. It decodes the entire
-track into a 16-bit PCM buffer. Budget memory for the current track and
-its replacement during a switch.
+## OpenAL music
+
+OpenAL streams mono or stereo Ogg Vorbis through four 4,096-frame buffers.
+At 48 kHz this queues about 341 ms of audio, at most 64 KiB of stereo
+16-bit PCM per track, plus decoder state and a 16 KiB scratch buffer.
+Sound effects remain fully decoded and cached.
+
+Call `update()` every frame on the thread with the active OpenAL context.
+If a long frame empties the queue, the next update refills it and resumes
+playback. Keep updating during a fade-out.
+
+```cpp
+// With an initialized IAudioPlayer& player, start once.
+player.playMusic("asset/sound/music/background_music.ogg", true, 500);
+
+// Each frame, including while fading out.
+player.update();
+
+// When leaving the scene, request a 250 ms fade once.
+player.stopMusic(250);
+```
+
+Fades scale the current master and music volumes. Pausing freezes a fade.
+Stopping a paused track releases it immediately. A failed replacement
+leaves the previous track playing. Direct users of `OpenALMusicAsset`
+must call its `update()` each frame too.
 
 ## New Backend Rule
 

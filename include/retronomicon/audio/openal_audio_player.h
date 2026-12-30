@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <string>
 #include <memory>
+#include <chrono>
 
 namespace retronomicon::opengl::audio {
 
@@ -69,7 +70,7 @@ namespace retronomicon::opengl::audio {
         /**
          * @brief Updates internal audio state.
          *
-         * Intended for streaming updates, fade logic, or cleanup.
+         * Refills streamed music and advances fades.
          * Should be called once per frame.
          */
         void update() override;
@@ -93,7 +94,7 @@ namespace retronomicon::opengl::audio {
         /**
          * @brief Plays a music track.
          *
-         * Stops any currently playing music.
+         * Replaces the current track after successful startup.
          *
          * @param path Path to the music asset.
          * @param loop Whether the music should loop.
@@ -137,6 +138,9 @@ namespace retronomicon::opengl::audio {
          * @return Music volume multiplier.
          */
         float getMusicVolume() const override;
+
+        /// Current source gain including master volume and the fade envelope.
+        float getMusicGain() const;
 
         /***************************** Sound Effects *****************************/
 
@@ -246,6 +250,16 @@ namespace retronomicon::opengl::audio {
 
         /** Currently loaded music asset */
         std::unique_ptr<OpenALMusicAsset> m_currentMusic;
+
+        using Clock = std::chrono::steady_clock;
+        Clock::time_point m_lastUpdate{};
+        std::chrono::duration<double, std::milli> m_elapsed{};
+        int m_fadeMs = 0;
+        float m_fadeStart = 1.0f;
+        float m_envelope = 1.0f;
+        bool m_fadingOut = false;
+        bool m_paused = false;
+        void applyMusicGain();
 
         /***************************** Volume *****************************/
 

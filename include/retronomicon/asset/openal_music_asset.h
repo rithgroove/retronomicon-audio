@@ -3,6 +3,8 @@
 #include "retronomicon/asset/music_asset.h"
 #include <AL/al.h>
 #include <string>
+#include <array>
+#include <memory>
 
 namespace retronomicon::opengl::asset {
     using namespace retronomicon::asset;
@@ -15,8 +17,10 @@ namespace retronomicon::opengl::asset {
      */
     class OpenALMusicAsset final : public MusicAsset {
     private:
-        /** @brief OpenAL buffer ID. */
-        ALuint m_buffer{0};
+        struct Stream;
+        std::unique_ptr<Stream> m_stream;
+        std::array<ALuint, 4> m_buffers{};
+        bool queueChunk(ALuint buffer);
 
         /** @brief OpenAL source ID. */
         ALuint m_source{0};
@@ -52,6 +56,9 @@ namespace retronomicon::opengl::asset {
         /** @copydoc MusicAsset::play() */
         void play(bool loop = true) override;
 
+        /// Refill processed buffers once per frame while playing.
+        void update();
+
         /** @copydoc MusicAsset::stop() */
         void stop() override;
 
@@ -72,8 +79,8 @@ namespace retronomicon::opengl::asset {
         /** @brief Returns the OpenAL source ID. */
         inline ALuint getSource() const noexcept { return m_source; }
 
-        /** @brief Returns the OpenAL buffer ID. */
-        inline ALuint getBuffer() const noexcept { return m_buffer; }
+        /** @brief Returns the first streaming buffer ID. */
+        inline ALuint getBuffer() const noexcept { return m_buffers.front(); }
     };
 
 } // namespace retronomicon::opengl::asset
